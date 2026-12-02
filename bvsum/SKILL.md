@@ -9,14 +9,18 @@ allowed-tools: Bash, Read, WebSearch, WebFetch
 ## 1. 取材料
 
 ```bash
-python3 ~/.claude/skills/bvsum/scripts/prepare.py '<B站链接或BV号>'
+skill_dir="${CLAUDE_SKILL_DIR:-${CODEX_HOME:-$HOME/.codex}/skills/bvsum}"
+if [ ! -f "$skill_dir/scripts/prepare.py" ]; then
+  skill_dir="$HOME/.claude/skills/bvsum"
+fi
+python3 "$skill_dir/scripts/prepare.py" '<B站链接或BV号>'
 ```
 
 脚本下载音频（m4a），优先取 B 站官方字幕，没有字幕就用本地 Whisper 转录。裸 BV 号和 `b23.tv` 短链可以直接传。短链只跟随仍在 B 站域名上的跳转，再从 `/video/<BV>` 路径或页面的 canonical / og:url 取 BV。页面里靠前的推荐视频不会被当成目标。所有文件放在 `/tmp/bvsum/<BV号>/`，重启后自动清空。最后一行输出 `.bvsum.json` manifest 路径，里面有 `pubdate`、简介，每个分 P 有 `transcript_path`、`srt_path`、`audio_path`、`source`、`chapters`。
 
 只有新转录才使用本次的 `--language` 和 `--backend`。复用机器字稿时按 BV、分 P 和 cid 匹配旁边的 `.transcript.json` 或旧清单，缺少可靠来源的字段记为 `unknown`。cid 冲突时须加 `--force` 才能重转。`--metadata-only` 保留匹配分 P 已记录的字稿来源。
 
-把字稿完整读完再动笔。长视频转录要几分钟，用 `run_in_background` 跑，等完成通知。
+把字稿完整读完再动笔。长视频转录可能需要几分钟。工具支持后台运行时等待完成通知，前台运行时给 shell 留足超时（例如 30 分钟）。
 
 机器转录会把专有名词听错，中英混杂时尤其多（模型名、公司名、人名常被写成音近的词）。读的时候先在心里建一张"转录→实际"的对照表，拿不准的可以联网确认。
 
@@ -27,7 +31,7 @@ python3 ~/.claude/skills/bvsum/scripts/prepare.py '<B站链接或BV号>'
 
 ## 2. 联网补充
 
-拿不准的专有名词、关键数字，或视频发布后可能已变化的信息，可以用 WebSearch 简单查一下，查到的结果直接融进总结里。
+拿不准的专有名词、关键数字，或视频发布后可能已变化的信息，可以用当前工具的网页搜索查一下，查到的结果直接融进总结里。
 
 ## 3. 写总结
 
@@ -45,3 +49,4 @@ python3 ~/.claude/skills/bvsum/scripts/prepare.py '<B站链接或BV号>'
 - 不要索取用户的 Cookie，除非用户明确提出。
 - HTTP 412 是 B 站风控，常见原因是请求没带游客 cookie。脚本会先取 `buvid3` 并随所有 B 站请求发送；视频信息接口仍返回 412 时，自动改从视频页读元数据。仍然失败就过几分钟再跑，不要连续重试，也不要绕开脚本手动下载和转录，否则不会生成 manifest。
 - 缺 ffmpeg / uvx：告诉用户 `brew install ffmpeg uv`。
+- 网页搜索不可用时，按已有字幕或转录总结。
